@@ -8,7 +8,7 @@ import { useStore } from "@/store/useStore";
 
 function Login() {
   const navigate = useNavigate();
-  const [userType, setUserType] = useState("student"); 
+  const [userType, setUserType] = useState("Student"); 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -22,9 +22,9 @@ function Login() {
     
     try {
       // Format credentials based on user type
-      const credentials = userType === 'student' 
+      const credentials = userType === 'Student' 
         ? { studentID: username, password } 
-        : userType === 'faculty'
+        : userType === 'Faculty'
           ? { facultyID: username, password }
           : { adminID: username, password };
       
@@ -52,13 +52,13 @@ function Login() {
 
         // Redirect based on user type
         switch(userType) {
-          case 'student':
+          case 'Student':
             navigate('/Student/Dashboard');
             break;
-          case 'faculty':
+          case 'Faculty':
             navigate('/Faculty/Dashboard');
             break;
-          case 'admin':
+          case 'Admin':
             navigate('/Admin/Dashboard');
             break;
           default:
@@ -144,9 +144,9 @@ function Login() {
   };
 
   const userTypes = [
-    { name: "student", icon: <FaUserGraduate /> },
-    { name: "faculty", icon: <FaUserTie /> },
-    { name: "admin", icon: <FaUserShield /> },
+    { name: "Student", icon: <FaUserGraduate /> },
+    { name: "Faculty", icon: <FaUserTie /> },
+    { name: "Admin", icon: <FaUserShield /> },
   ];
 
   const handleForgotPassword = () => {

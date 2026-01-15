@@ -15,7 +15,7 @@ const StudentLayout = () => {
         setIsMobileMenuOpen={setIsMobileMenuOpen} 
       />
 
-      <div className="flex flex-1 overflow-hidden pt-16">
+      <div className="flex flex-1 overflow-hidden pt-16 pl-16">
         <Sidemenu 
           isProfilePage={isProfilePage} 
           isMobileMenuOpen={isMobileMenuOpen}

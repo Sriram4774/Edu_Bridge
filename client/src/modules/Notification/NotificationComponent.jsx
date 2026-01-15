@@ -2,7 +2,27 @@ import React, { useEffect, useState } from 'react';
 import { setupNotificationListener, registerForNotifications } from '../../services/notificationService';
 import { useStore } from '../../store/useStore';
 import { apiClient } from '../../lib/api-client';
-import { FaBell, FaCheckCircle, FaRegBell, FaInfo, FaTools, FaClipboardCheck, FaComments, FaTasks, FaEllipsisH, FaExternalLinkAlt } from 'react-icons/fa';
+import { 
+  FaBell, 
+  FaCheckCircle, 
+  FaRegBell, 
+  FaInfo, 
+  FaTools, 
+  FaClipboardCheck, 
+  FaComments, 
+  FaTasks, 
+  FaEllipsisH, 
+  FaExternalLinkAlt,
+  FaFilter,
+  FaSearch,
+  FaArchive,
+  FaTrash,
+  FaClock,
+  FaExclamationTriangle,
+  FaGraduationCap,
+  FaProjectDiagram,
+  FaUserCheck
+} from 'react-icons/fa';
 import { useNavigate } from 'react-router-dom';
 
 const NotificationComponent = ({ inPage = false }) => {
@@ -12,7 +32,22 @@ const NotificationComponent = ({ inPage = false }) => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [isRegistered, setIsRegistered] = useState(false);
   const [activeTab, setActiveTab] = useState('all');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterPriority, setFilterPriority] = useState('all');
+  const [expandedNotification, setExpandedNotification] = useState(null);
   const navigate = useNavigate();
+
+  // Function to determine notification priority based on content
+  const getNotificationPriority = (notification) => {
+    const urgentKeywords = ['urgent', 'deadline', 'due today', 'overdue', 'critical', 'immediately'];
+    const highKeywords = ['important', 'review', 'submit', 'complete', 'due soon'];
+    
+    const text = (notification.title + ' ' + notification.fullBody).toLowerCase();
+    
+    if (urgentKeywords.some(keyword => text.includes(keyword))) return 'urgent';
+    if (highKeywords.some(keyword => text.includes(keyword))) return 'high';
+    return 'normal';
+  };
 
   // Function to determine where to navigate based on notification type
   const getNotificationRedirectUrl = (notification) => {
@@ -159,7 +194,7 @@ const NotificationComponent = ({ inPage = false }) => {
             : notification.body;
             
           // Create a simplified notification object
-          return {
+          const notificationObj = {
             id: notification._id,
             title: notification.title,
             body: shortBody,
@@ -169,6 +204,11 @@ const NotificationComponent = ({ inPage = false }) => {
             isRead: notification.isRead[userId] || false,
             type: notification.type || 'general'
           };
+          
+          // Add priority based on content analysis
+          notificationObj.priority = getNotificationPriority(notificationObj);
+          
+          return notificationObj;
         });
         
         const notificationsToShow = inPage ? 
@@ -300,38 +340,99 @@ const NotificationComponent = ({ inPage = false }) => {
 
   // Get the count of unread notifications
   const unreadCount = notifications.filter(notification => !notification.isRead).length;
+  const urgentCount = notifications.filter(n => !n.isRead && n.priority === 'urgent').length;
+  const highPriorityCount = notifications.filter(n => !n.isRead && n.priority === 'high').length;
 
-  // Filter notifications based on active tab
-  const filteredNotifications = activeTab === 'unread' 
-    ? notifications.filter(n => !n.isRead)
-    : notifications;
+  // Filter notifications based on active tab, search term, and priority filter
+  const filteredNotifications = notifications.filter(notification => {
+    const matchesTab = activeTab === 'all' || 
+                      (activeTab === 'unread' && !notification.isRead) ||
+                      (activeTab === 'priority' && (notification.priority === 'urgent' || notification.priority === 'high'));
+    
+    const matchesSearch = searchTerm === '' || 
+                         notification.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         notification.fullBody.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    const matchesPriority = filterPriority === 'all' || notification.priority === filterPriority;
+    
+    return matchesTab && matchesSearch && matchesPriority;
+  });
 
-  // Get notification icon based on type
-  const getNotificationIcon = (type) => {
-    let content = '';
+  // Get notification icon based on type with enhanced styling
+  const getNotificationIcon = (type, priority) => {
+    let IconComponent = FaBell;
+    let bgColor = 'bg-gray-100';
+    let textColor = 'text-gray-600';
     
     switch (type) {
       case 'project':
-        content = 'P';
+        IconComponent = FaProjectDiagram;
+        bgColor = 'bg-blue-100';
+        textColor = 'text-blue-600';
         break;
-      case 'activity':
-        content = 'A';
-        break;
-      case 'forum':
-        content = 'F';
+      case 'task':
+        IconComponent = FaTasks;
+        bgColor = 'bg-green-100';
+        textColor = 'text-green-600';
         break;
       case 'review':
-        content = 'R';
+        IconComponent = FaUserCheck;
+        bgColor = 'bg-purple-100';
+        textColor = 'text-purple-600';
         break;
-      default:
-        content = 'N';
+      case 'forum':
+        IconComponent = FaComments;
+        bgColor = 'bg-orange-100';
+        textColor = 'text-orange-600';
+        break;
+      case 'activity':
+        IconComponent = FaGraduationCap;
+        bgColor = 'bg-indigo-100';
+        textColor = 'text-indigo-600';
+        break;
+    }
+    
+    // Override colors for urgent notifications
+    if (priority === 'urgent') {
+      bgColor = 'bg-red-100';
+      textColor = 'text-red-600';
+    } else if (priority === 'high') {
+      bgColor = 'bg-amber-100';
+      textColor = 'text-amber-600';
     }
     
     return (
-      <div className="flex items-center justify-center w-[38px] h-[38px] rounded-full bg-gray-100 text-gray-600 font-semibold text-sm flex-shrink-0">
-        {content}
+      <div className={`relative flex items-center justify-center w-10 h-10 lg:w-12 lg:h-12 rounded-full ${bgColor} ${textColor} font-semibold text-sm flex-shrink-0`}>
+        <IconComponent className="w-4 h-4 lg:w-5 lg:h-5" />
+        {priority === 'urgent' && (
+          <div className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full flex items-center justify-center">
+            <FaExclamationTriangle className="w-2 h-2 text-white" />
+          </div>
+        )}
       </div>
     );
+  };
+
+  // Get priority badge
+  const getPriorityBadge = (priority) => {
+    switch (priority) {
+      case 'urgent':
+        return (
+          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800 border border-red-200">
+            <FaExclamationTriangle className="w-3 h-3 mr-1" />
+            Urgent
+          </span>
+        );
+      case 'high':
+        return (
+          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 border border-amber-200">
+            <FaClock className="w-3 h-3 mr-1" />
+            High
+          </span>
+        );
+      default:
+        return null;
+    }
   };
 
   useEffect(() => {
@@ -347,8 +448,13 @@ const NotificationComponent = ({ inPage = false }) => {
         time: 'Just now',
         date: new Date(),
         isRead: false,
-        type: payload.data?.type || 'general'
+        type: payload.data?.type || 'general',
+        priority: 'normal'
       };
+      
+      // Analyze priority for new notification
+      newNotification.priority = getNotificationPriority(newNotification);
+      
       setNotifications(prev => [newNotification, ...prev]);
     });
     
@@ -360,7 +466,7 @@ const NotificationComponent = ({ inPage = false }) => {
       // Set up periodic refresh for notifications
       const refreshInterval = setInterval(() => {
         fetchNotifications();
-      }, 10000); // Refresh every minute
+      }, 10000); // Refresh every 10 seconds
       
       return () => clearInterval(refreshInterval);
     }
@@ -369,6 +475,7 @@ const NotificationComponent = ({ inPage = false }) => {
   // Group notifications by date for inPage view
   const groupNotificationsByDate = () => {
     const groups = {
+      'Pinned': [],
       'Today': [],
       'Yesterday': [],
       'This Week': [],
@@ -385,6 +492,12 @@ const NotificationComponent = ({ inPage = false }) => {
     oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
     
     filteredNotifications.forEach(notification => {
+      // Pin urgent notifications
+      if (notification.priority === 'urgent' && !notification.isRead) {
+        groups['Pinned'].push(notification);
+        return;
+      }
+      
       const notifDate = new Date(notification.date);
       notifDate.setHours(0, 0, 0, 0);
       
@@ -402,67 +515,158 @@ const NotificationComponent = ({ inPage = false }) => {
     return groups;
   };
 
-  // Update notification item in dropdown view
+  // Enhanced notification item for dropdown
   const renderNotificationItem = (notification) => (
     <div 
       key={notification.id} 
-      className={`flex items-start gap-2 p-2 bg-white rounded-lg shadow-sm mb-2 cursor-pointer hover:-translate-y-0.5 hover:shadow-md transition-all ${notification.isRead ? '' : 'border-l-[3px] border-l-[#9b1a31] bg-rose-50'}`}
+      className={`group relative flex items-start gap-3 p-3 bg-white rounded-lg border transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 cursor-pointer mb-2 ${
+        notification.isRead 
+          ? 'border-gray-200' 
+          : notification.priority === 'urgent'
+            ? 'border-l-4 border-l-red-500 bg-red-50'
+            : notification.priority === 'high'
+              ? 'border-l-4 border-l-amber-500 bg-amber-50'
+              : 'border-l-4 border-l-blue-500 bg-blue-50'
+      }`}
       onClick={() => !notification.isRead && markAsRead(notification.id)}
     >
-      {getNotificationIcon(notification.type)}
+      {getNotificationIcon(notification.type, notification.priority)}
+      
       <div className="flex-1 min-w-0">
-        <div className="text-xs font-medium text-gray-800 truncate">{notification.title}</div>
-        <div className="text-xs text-gray-600 mt-0.5 line-clamp-1">{notification.body}</div>
-        <div className="flex justify-between items-center mt-1">
-          <div className="text-[10px] text-gray-500">{notification.time}</div>
-          <button
-            onClick={(e) => handleNotificationAction(notification, e)} 
-            className="text-[10px] text-[#9b1a31] flex items-center gap-0.5 hover:text-[#82001A] hover:underline transition-colors"
-            title="Go to related content"
-          >
-            <span>View</span>
-            <FaExternalLinkAlt size={8} />
-          </button>
+        <div className="flex items-start justify-between mb-1">
+          <h4 className="text-sm font-semibold text-gray-900 truncate pr-2">
+            {notification.title}
+          </h4>
+          {getPriorityBadge(notification.priority)}
+        </div>
+        
+        <p className="text-xs text-gray-600 mb-2 line-clamp-2 leading-relaxed">
+          {notification.body}
+        </p>
+        
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-xs text-gray-500">
+            <FaClock className="w-3 h-3" />
+            <span>{notification.time}</span>
+          </div>
+          
+          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            <button
+              onClick={(e) => handleNotificationAction(notification, e)} 
+              className="p-1.5 text-blue-600 hover:bg-blue-100 rounded-full transition-colors"
+              title="View details"
+            >
+              <FaExternalLinkAlt className="w-3 h-3" />
+            </button>
+            <button
+              className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-100 rounded-full transition-colors"
+              onClick={(e) => removeNotification(notification.id, e)}
+              title="Remove notification"
+            >
+              <FaTrash className="w-3 h-3" />
+            </button>
+          </div>
         </div>
       </div>
-      <button
-        className="p-1 text-gray-400 hover:text-gray-600 hover:bg-gray-50 rounded-full transition-colors"
-        onClick={(e) => removeNotification(notification.id, e)}
-      >
-        ×
-      </button>
     </div>
   );
 
-  // Update the in-page notification rendering
+  // Enhanced in-page notification item
   const renderInPageNotificationItem = (notification) => (
     <div 
       key={notification.id} 
-      className={`flex items-start gap-2 sm:gap-3 p-3 sm:p-4 bg-white rounded-lg shadow-sm mb-2 cursor-pointer hover:-translate-y-0.5 hover:shadow-md transition-all ${notification.isRead ? '' : 'border-l-[3px] border-l-[#9b1a31] bg-rose-50'}`}
-      onClick={() => !notification.isRead && markAsRead(notification.id)}
+      className={`group relative flex items-start gap-4 p-4 lg:p-6 bg-white rounded-xl border transition-all duration-200 hover:shadow-lg hover:-translate-y-1 cursor-pointer mb-4 ${
+        notification.isRead 
+          ? 'border-gray-200' 
+          : notification.priority === 'urgent'
+            ? 'border-l-4 border-l-red-500 bg-gradient-to-r from-red-50 to-white shadow-md'
+            : notification.priority === 'high'
+              ? 'border-l-4 border-l-amber-500 bg-gradient-to-r from-amber-50 to-white shadow-md'
+              : 'border-l-4 border-l-blue-500 bg-gradient-to-r from-blue-50 to-white shadow-md'
+      }`}
+      onClick={() => setExpandedNotification(expandedNotification === notification.id ? null : notification.id)}
     >
-      {getNotificationIcon(notification.type)}
+      {getNotificationIcon(notification.type, notification.priority)}
+      
       <div className="flex-1 min-w-0">
-        <div className="text-xs sm:text-sm font-medium text-gray-800">{notification.title}</div>
-        <div className="text-xs sm:text-sm text-gray-600 mt-1 line-clamp-2">{notification.fullBody}</div>
-        <div className="flex justify-between items-center mt-1">
-          <div className="text-[10px] sm:text-xs text-gray-500">{notification.time}</div>
-          <button
-            onClick={(e) => handleNotificationAction(notification, e)} 
-            className="text-[10px] sm:text-xs text-[#9b1a31] flex items-center gap-0.5 hover:text-[#82001A] hover:underline transition-colors"
-            title="Go to related content"
-          >
-            <span>Go to related content</span>
-            <FaExternalLinkAlt size={10} />
-          </button>
+        <div className="flex items-start justify-between mb-2">
+          <h3 className="text-base lg:text-lg font-semibold text-gray-900 pr-4">
+            {notification.title}
+          </h3>
+          <div className="flex items-center gap-2">
+            {getPriorityBadge(notification.priority)}
+            {!notification.isRead && (
+              <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+            )}
+          </div>
+        </div>
+        
+        <p className={`text-sm lg:text-base text-gray-600 mb-3 leading-relaxed ${
+          expandedNotification === notification.id ? '' : 'line-clamp-2'
+        }`}>
+          {expandedNotification === notification.id ? notification.fullBody : notification.body}
+        </p>
+        
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4 text-sm text-gray-500">
+            <div className="flex items-center gap-1">
+              <FaClock className="w-3 h-3" />
+              <span>{notification.time}</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <div className={`w-2 h-2 rounded-full ${
+                notification.type === 'project' ? 'bg-blue-500' :
+                notification.type === 'task' ? 'bg-green-500' :
+                notification.type === 'review' ? 'bg-purple-500' :
+                notification.type === 'forum' ? 'bg-orange-500' :
+                'bg-gray-500'
+              }`}></div>
+              <span className="capitalize">{notification.type}</span>
+            </div>
+          </div>
+          
+          <div className="flex items-center gap-2">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setExpandedNotification(expandedNotification === notification.id ? null : notification.id);
+              }}
+              className="text-xs text-gray-500 hover:text-gray-700 transition-colors"
+            >
+              {expandedNotification === notification.id ? 'Show less' : 'Show more'}
+            </button>
+            
+            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+              <button
+                onClick={(e) => handleNotificationAction(notification, e)} 
+                className="p-2 text-blue-600 hover:bg-blue-100 rounded-lg transition-colors"
+                title="View details"
+              >
+                <FaExternalLinkAlt className="w-4 h-4" />
+              </button>
+              {!notification.isRead && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    markAsRead(notification.id);
+                  }}
+                  className="p-2 text-green-600 hover:bg-green-100 rounded-lg transition-colors"
+                  title="Mark as read"
+                >
+                  <FaCheckCircle className="w-4 h-4" />
+                </button>
+              )}
+              <button
+                className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-100 rounded-lg transition-colors"
+                onClick={(e) => removeNotification(notification.id, e)}
+                title="Remove notification"
+              >
+                <FaTrash className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
         </div>
       </div>
-      <button
-        className="p-1 sm:p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-50 rounded-full transition-colors"
-        onClick={(e) => removeNotification(notification.id, e)}
-      >
-        ×
-      </button>
     </div>
   );
 
@@ -472,33 +676,24 @@ const NotificationComponent = ({ inPage = false }) => {
     
     if (notifications.length === 0 && !loading) {
       return (
-        <div className="w-full p-2 sm:p-5 bg-gray-50">
-          <div className="w-full max-w-[900px] mx-auto bg-white rounded-lg shadow-sm overflow-hidden">
-            <div className="flex justify-between items-center px-3 sm:px-6 py-3 sm:py-4 bg-white border-b border-gray-100">
-              <h1 className="text-lg sm:text-xl font-semibold text-gray-800">Notifications</h1>
+        <div className="w-full p-4 lg:p-6 bg-gradient-to-br from-gray-50 to-gray-100 min-h-screen">
+          <div className="w-full max-w-4xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden">
+            <div className="bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-8 text-white">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h1 className="text-2xl lg:text-3xl font-bold mb-2">Notifications</h1>
+                  <p className="text-blue-100">Stay updated with your latest activities</p>
+                </div>
+                <FaBell className="text-4xl lg:text-5xl opacity-20" />
+              </div>
             </div>
-            <div className="flex bg-white border-b border-gray-100">
-              <button 
-                className={`flex-1 py-2 sm:py-3 px-2 sm:px-4 text-xs sm:text-sm font-medium transition-colors ${activeTab === 'all' ? 'text-[#9b1a31] font-semibold relative after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#9b1a31]' : 'text-gray-600'}`}
-                onClick={() => setActiveTab('all')}
-              >
-                All
-              </button>
-              <button 
-                className={`flex-1 py-2 sm:py-3 px-2 sm:px-4 text-xs sm:text-sm font-medium transition-colors ${activeTab === 'unread' ? 'text-[#9b1a31] font-semibold relative after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#9b1a31]' : 'text-gray-600'}`}
-                onClick={() => setActiveTab('unread')}
-              >
-                Unread
-                {unreadCount > 0 && (
-                  <span className="inline-flex items-center justify-center ml-1 sm:ml-2 min-w-[16px] sm:min-w-[20px] h-4 sm:h-5 px-1 sm:px-1.5 py-0.5 bg-[#9b1a31] text-white text-[10px] sm:text-xs font-medium rounded-full">
-                    {unreadCount}
-                  </span>
-                )}
-              </button>
-            </div>
-            <div className="flex flex-col items-center justify-center py-8 sm:py-10 px-4 sm:px-5 text-center bg-white">
-              <FaRegBell className="text-3xl sm:text-4xl text-gray-300 mb-3" />
-              <p className="text-xs sm:text-sm text-gray-500">No notifications to display</p>
+            
+            <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
+              <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mb-6">
+                <FaRegBell className="text-3xl text-gray-400" />
+              </div>
+              <h3 className="text-xl font-semibold text-gray-800 mb-2">All caught up!</h3>
+              <p className="text-gray-600 max-w-md">No new notifications at the moment. We'll notify you when something important happens.</p>
             </div>
           </div>
         </div>
@@ -506,61 +701,144 @@ const NotificationComponent = ({ inPage = false }) => {
     }
 
     return (
-      <div className="w-full p-2 sm:p-5 bg-gray-50">
-        <div className="w-full max-w-[900px] mx-auto bg-white rounded-lg shadow-sm overflow-hidden">
-          <div className="flex justify-between items-center px-3 sm:px-6 py-3 sm:py-4 bg-white border-b border-gray-100">
-            <h1 className="text-lg sm:text-xl font-semibold text-gray-800">Notifications</h1>
-            {unreadCount > 0 && (
-              <div className="flex gap-1">
+      <div className="w-full p-4 lg:p-6 bg-gradient-to-br from-gray-50 to-gray-100 min-h-screen">
+        <div className="w-full max-w-4xl mx-auto bg-white rounded-2xl shadow-lg overflow-hidden">
+          {/* Enhanced Header */}
+          <div className="bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-8 text-white">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+              <div>
+                <h1 className="text-2xl lg:text-3xl font-bold mb-2">Notifications</h1>
+                <div className="flex items-center gap-4 text-sm text-blue-100">
+                  <span className="flex items-center gap-1">
+                    <div className="w-2 h-2 bg-red-400 rounded-full"></div>
+                    {urgentCount} Urgent
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <div className="w-2 h-2 bg-amber-400 rounded-full"></div>
+                    {highPriorityCount} High Priority
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <div className="w-2 h-2 bg-blue-400 rounded-full"></div>
+                    {unreadCount} Unread
+                  </span>
+                </div>
+              </div>
+              
+              {unreadCount > 0 && (
                 <button 
                   onClick={markAllAsRead}
-                  className="px-2 sm:px-3 py-1.5 sm:py-2 flex items-center gap-1 sm:gap-1.5 text-xs sm:text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-[#9b1a31] rounded transition-colors"
+                  className="self-start lg:self-center px-4 py-2 bg-white/20 hover:bg-white/30 rounded-lg transition-colors text-sm font-medium"
                 >
-                  <FaCheckCircle className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                  <span className="hidden xs:inline">Mark all as read</span>
-                  <span className="xs:hidden">Mark all</span>
+                  <FaCheckCircle className="w-4 h-4 mr-2 inline" />
+                  Mark all as read
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
           
-          <div className="flex bg-white border-b border-gray-100">
-            <button 
-              className={`flex-1 py-2 sm:py-3 px-2 sm:px-4 text-xs sm:text-sm font-medium transition-colors ${activeTab === 'all' ? 'text-[#9b1a31] font-semibold relative after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#9b1a31]' : 'text-gray-600'}`}
-              onClick={() => setActiveTab('all')}
-            >
-              All
-            </button>
-            <button 
-              className={`flex-1 py-2 sm:py-3 px-2 sm:px-4 text-xs sm:text-sm font-medium transition-colors ${activeTab === 'unread' ? 'text-[#9b1a31] font-semibold relative after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#9b1a31]' : 'text-gray-600'}`}
-              onClick={() => setActiveTab('unread')}
-            >
-              Unread
-              {unreadCount > 0 && (
-                <span className="inline-flex items-center justify-center ml-1 sm:ml-2 min-w-[16px] sm:min-w-[20px] h-4 sm:h-5 px-1 sm:px-1.5 py-0.5 bg-[#9b1a31] text-white text-[10px] sm:text-xs font-medium rounded-full">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
+          {/* Enhanced Filters */}
+          <div className="border-b border-gray-200 bg-white">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 px-6 py-4">
+              {/* Tabs */}
+              <div className="flex bg-gray-100 rounded-lg p-1">
+                <button 
+                  className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${
+                    activeTab === 'all' 
+                      ? 'bg-white text-blue-600 shadow-sm' 
+                      : 'text-gray-600 hover:text-gray-800'
+                  }`}
+                  onClick={() => setActiveTab('all')}
+                >
+                  All ({notifications.length})
+                </button>
+                <button 
+                  className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${
+                    activeTab === 'unread' 
+                      ? 'bg-white text-blue-600 shadow-sm' 
+                      : 'text-gray-600 hover:text-gray-800'
+                  }`}
+                  onClick={() => setActiveTab('unread')}
+                >
+                  Unread ({unreadCount})
+                </button>
+                <button 
+                  className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${
+                    activeTab === 'priority' 
+                      ? 'bg-white text-blue-600 shadow-sm' 
+                      : 'text-gray-600 hover:text-gray-800'
+                  }`}
+                  onClick={() => setActiveTab('priority')}
+                >
+                  Priority ({urgentCount + highPriorityCount})
+                </button>
+              </div>
+              
+              {/* Search and Filter */}
+              <div className="flex gap-3">
+                <div className="relative">
+                  <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                  <input
+                    type="text"
+                    placeholder="Search notifications..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm w-64"
+                  />
+                </div>
+                
+                <select
+                  value={filterPriority}
+                  onChange={(e) => setFilterPriority(e.target.value)}
+                  className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                >
+                  <option value="all">All Priorities</option>
+                  <option value="urgent">Urgent</option>
+                  <option value="high">High</option>
+                  <option value="normal">Normal</option>
+                </select>
+              </div>
+            </div>
           </div>
           
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-8 sm:py-10 bg-white">
-              <div className="w-6 sm:w-8 h-6 sm:h-8 border-2 border-gray-200 border-t-[#9b1a31] rounded-full animate-spin mb-3"></div>
-              <p className="text-xs sm:text-sm text-gray-600">Loading notifications...</p>
+            <div className="flex flex-col items-center justify-center py-16">
+              <div className="w-8 h-8 border-2 border-gray-200 border-t-blue-600 rounded-full animate-spin mb-4"></div>
+              <p className="text-gray-600">Loading notifications...</p>
             </div>
           ) : (
-            <div className="p-2 sm:p-4 overflow-y-auto max-h-[400px] sm:max-h-[500px] scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
+            <div className="p-6 max-h-[70vh] overflow-y-auto">
               {Object.entries(notificationGroups).map(([group, groupNotifications]) => {
                 if (groupNotifications.length === 0) return null;
                 
                 return (
-                  <div key={group} className="mb-3 sm:mb-4">
-                    <h3 className="text-[10px] sm:text-xs font-semibold text-gray-600 uppercase tracking-wider px-2 sm:px-4 py-1 sm:py-2">{group}</h3>
+                  <div key={group} className="mb-8">
+                    <div className="flex items-center gap-3 mb-4">
+                      <h3 className="text-sm font-bold text-gray-800 uppercase tracking-wider">
+                        {group}
+                      </h3>
+                      {group === 'Pinned' && (
+                        <div className="flex items-center gap-1 px-2 py-1 bg-red-100 text-red-700 rounded-full text-xs font-medium">
+                          <FaExclamationTriangle className="w-3 h-3" />
+                          Requires Attention
+                        </div>
+                      )}
+                      <div className="flex-1 h-px bg-gray-200"></div>
+                      <span className="text-xs text-gray-500 font-medium">
+                        {groupNotifications.length}
+                      </span>
+                    </div>
                     {groupNotifications.map((notification) => renderInPageNotificationItem(notification))}
                   </div>
                 );
               })}
+              
+              {filteredNotifications.length === 0 && (
+                <div className="flex flex-col items-center justify-center py-16 text-center">
+                  <FaSearch className="text-4xl text-gray-300 mb-4" />
+                  <h3 className="text-lg font-semibold text-gray-800 mb-2">No notifications found</h3>
+                  <p className="text-gray-600">Try adjusting your search or filter criteria.</p>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -568,73 +846,104 @@ const NotificationComponent = ({ inPage = false }) => {
     );
   }
 
-  // For dropdown notification display (not in-page)
+  // Enhanced dropdown notification display
   return (
     <div className="relative inline-block">
-      <div className="relative p-2 rounded-full hover:bg-white/10 transition-colors cursor-pointer text-white" onClick={toggleNotificationsPanel}>
+      <div 
+        className="relative p-2 rounded-full hover:bg-white/10 transition-colors cursor-pointer text-white" 
+        onClick={toggleNotificationsPanel}
+      >
         <FaBell className="text-xl" />
         {unreadCount > 0 && (
-          <span className="absolute top-0 right-0 flex items-center justify-center w-[18px] h-[18px] bg-[#9b1a31] text-white text-xs font-bold rounded-full shadow">
-            {unreadCount}
+          <span className="absolute -top-1 -right-1 flex items-center justify-center min-w-[20px] h-5 bg-red-500 text-white text-xs font-bold rounded-full shadow-lg animate-pulse">
+            {unreadCount > 99 ? '99+' : unreadCount}
           </span>
+        )}
+        {urgentCount > 0 && (
+          <div className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-red-600 rounded-full animate-ping"></div>
         )}
       </div>
 
       {showNotifications && (
-        <div className="absolute right-0 mt-2.5 w-[280px] sm:w-[320px] bg-white rounded-lg shadow-lg z-[1000] overflow-hidden animate-fadeIn origin-top-right">
-          <div className="flex justify-between items-center px-3 sm:px-4 py-2 sm:py-3 bg-white border-b border-gray-100">
-            <h1 className="text-base sm:text-lg font-semibold text-gray-800">Notifications</h1>
-            {unreadCount > 0 && (
-              <button 
-                onClick={markAllAsRead} 
-                className="px-2 py-1.5 flex items-center gap-1 text-xs font-medium text-gray-600 hover:bg-gray-50 hover:text-[#9b1a31] rounded transition-colors"
-              >
-                <FaCheckCircle className="w-3 h-3" />
-                <span>Clear</span>
-              </button>
-            )}
+        <div className="absolute right-0 mt-3 w-80 lg:w-96 bg-white rounded-xl shadow-2xl z-[1000] overflow-hidden border border-gray-200">
+          {/* Enhanced Header */}
+          <div className="bg-gradient-to-r from-blue-600 to-purple-600 px-4 py-3 text-white">
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-bold">Notifications</h2>
+              <div className="flex items-center gap-2">
+                {urgentCount > 0 && (
+                  <span className="px-2 py-1 bg-red-500 text-white text-xs font-bold rounded-full">
+                    {urgentCount} urgent
+                  </span>
+                )}
+                {unreadCount > 0 && (
+                  <button 
+                    onClick={markAllAsRead} 
+                    className="p-1.5 hover:bg-white/20 rounded-lg transition-colors"
+                    title="Mark all as read"
+                  >
+                    <FaCheckCircle className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
 
-          <div className="flex bg-white border-b border-gray-100">
+          {/* Enhanced Tabs */}
+          <div className="flex bg-gray-50 border-b border-gray-200">
             <button 
-              className={`flex-1 py-2 px-2 text-xs font-medium transition-colors ${activeTab === 'all' ? 'text-[#9b1a31] font-semibold relative after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#9b1a31]' : 'text-gray-600'}`}
+              className={`flex-1 py-3 px-4 text-sm font-medium transition-all ${
+                activeTab === 'all' 
+                  ? 'text-blue-600 bg-white border-b-2 border-blue-600' 
+                  : 'text-gray-600 hover:text-gray-800 hover:bg-gray-100'
+              }`}
               onClick={() => setActiveTab('all')}
             >
               All
             </button>
             <button 
-              className={`flex-1 py-2 px-2 text-xs font-medium transition-colors ${activeTab === 'unread' ? 'text-[#9b1a31] font-semibold relative after:content-[""] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#9b1a31]' : 'text-gray-600'}`}
+              className={`flex-1 py-3 px-4 text-sm font-medium transition-all relative ${
+                activeTab === 'unread' 
+                  ? 'text-blue-600 bg-white border-b-2 border-blue-600' 
+                  : 'text-gray-600 hover:text-gray-800 hover:bg-gray-100'
+              }`}
               onClick={() => setActiveTab('unread')}
             >
               Unread
               {unreadCount > 0 && (
-                <span className="inline-flex items-center justify-center ml-1 min-w-[16px] h-4 px-1 py-0.5 bg-[#9b1a31] text-white text-[10px] font-medium rounded-full">
-                  {unreadCount}
+                <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center">
+                  {unreadCount > 9 ? '9+' : unreadCount}
                 </span>
               )}
             </button>
           </div>
 
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-8 bg-white">
-              <div className="w-6 h-6 border-2 border-gray-200 border-t-[#9b1a31] rounded-full animate-spin mb-2"></div>
-              <p className="text-xs text-gray-600">Loading...</p>
+            <div className="flex flex-col items-center justify-center py-8">
+              <div className="w-6 h-6 border-2 border-gray-200 border-t-blue-600 rounded-full animate-spin mb-3"></div>
+              <p className="text-sm text-gray-600">Loading...</p>
             </div>
           ) : filteredNotifications.length > 0 ? (
             <>
-              <div className="p-2 overflow-y-auto max-h-[300px] scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
+              <div className="p-3 max-h-80 overflow-y-auto">
                 {filteredNotifications.map((notification) => renderNotificationItem(notification))}
               </div>
-              <div className="py-2 px-4 border-t border-gray-100 text-center bg-white">
-                <a href={user?.role === 'student' ? '/student/notifications' : '/faculty/Notifications'} className="text-xs font-medium text-[#9b1a31] hover:underline">
-                  View all notifications
+              <div className="py-3 px-4 border-t border-gray-100 bg-gray-50 text-center">
+                <a 
+                  href={user?.role === 'student' ? '/student/notifications' : '/faculty/Notifications'} 
+                  className="text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline transition-colors"
+                >
+                  View all notifications →
                 </a>
               </div>
             </>
           ) : (
-            <div className="flex flex-col items-center justify-center py-6 px-4 text-center bg-white">
-              <FaRegBell className="text-2xl text-gray-300 mb-2" />
-              <p className="text-xs text-gray-500">No notifications</p>
+            <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
+              <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                <FaRegBell className="text-2xl text-gray-400" />
+              </div>
+              <h3 className="font-semibold text-gray-800 mb-1">All caught up!</h3>
+              <p className="text-sm text-gray-600">No new notifications</p>
             </div>
           )}
         </div>
@@ -643,4 +952,4 @@ const NotificationComponent = ({ inPage = false }) => {
   );
 };
 
-export default NotificationComponent; 
+export default NotificationComponent;
